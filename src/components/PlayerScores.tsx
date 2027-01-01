@@ -11,9 +11,10 @@ type PlayerScoreProps = {
 const PlayerScores = ({ name, scores }: PlayerScoreProps) => {
   const [showInput, setShowInput] = useState(false);
   const [score, setScore] = useState("");
+  const [editingIndex, setEditingIndex] = useState<number>(-1);
 
   const { scores: globalScores } = useSelector(
-    (state: RootState) => state?.gameState || {}
+    (state: RootState) => state?.gameState || {},
   );
   const dispatch = useDispatch();
 
@@ -29,15 +30,32 @@ const PlayerScores = ({ name, scores }: PlayerScoreProps) => {
     setScore(value);
   };
 
-  const _handleBlur = () => {
+  const _handleBlur = (editingIndex?: number) => {
     setShowInput(false);
     if (!score) return;
 
     const scoresCopy = structuredClone(globalScores);
-    scoresCopy[name]?.scores?.push(+score);
-    scoresCopy[name].totalScore += +score;
+
+    if (editingIndex! > -1) {
+      scoresCopy[name].scores.splice(editingIndex, 1, +score);
+      scoresCopy[name].totalScore = scoresCopy[name].scores.reduce(
+        (total: number, currentScore: number) => total + currentScore,
+        0,
+      );
+
+      setEditingIndex(-1);
+    } else {
+      scoresCopy[name]?.scores?.push(+score);
+      scoresCopy[name].totalScore += +score;
+    }
+
     dispatch(setScores(scoresCopy));
     setScore("");
+  };
+
+  const _handleEdit = (index: number, currentScore: number) => {
+    setEditingIndex(index);
+    setScore(String(currentScore));
   };
 
   return (
@@ -47,11 +65,27 @@ const PlayerScores = ({ name, scores }: PlayerScoreProps) => {
       </div>
 
       {scores?.length
-        ? scores?.map((score, index: number) => (
-            <p key={index} className="score">
-              {score}
-            </p>
-          ))
+        ? scores?.map((s, index: number) =>
+            editingIndex === index ? (
+              <input
+                key={index}
+                type="tel"
+                className="player__score-input"
+                autoFocus
+                value={score}
+                onChange={_handleChange}
+                onBlur={() => _handleBlur(index)}
+              />
+            ) : (
+              <p
+                key={index}
+                className="score"
+                onClick={() => _handleEdit(index, s)}
+              >
+                {s}
+              </p>
+            ),
+          )
         : null}
 
       {showInput && (
@@ -61,7 +95,7 @@ const PlayerScores = ({ name, scores }: PlayerScoreProps) => {
           autoFocus
           value={score}
           onChange={_handleChange}
-          onBlur={_handleBlur}
+          onBlur={() => _handleBlur()}
           required
         />
       )}
